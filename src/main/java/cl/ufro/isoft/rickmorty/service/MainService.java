@@ -1,23 +1,12 @@
 package cl.ufro.isoft.rickmorty.service;
 
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.stereotype.Service;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Predicate;
-import java.util.stream.Collectors;
-import cl.ufro.isoft.rickmorty.client.RickandmortyApiClient;
-import cl.ufro.isoft.rickmorty.dto.desafio1.LostCharacterResponse;
-import cl.ufro.isoft.rickmorty.dto.desafio3.CharacterApiResponse;
-import cl.ufro.isoft.rickmorty.dto.desafio3.EstadoResidentes;
-import cl.ufro.isoft.rickmorty.dto.desafio3.LocationApiResponse;
-import cl.ufro.isoft.rickmorty.dto.desafio3.LocationCensusResponse;
-import cl.ufro.isoft.rickmorty.exception.NotFoundException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -31,6 +20,12 @@ import cl.ufro.isoft.rickmorty.dto.desafio1.LostCharacterResponse;
 import cl.ufro.isoft.rickmorty.dto.desafio2.ApiCharacter;
 import cl.ufro.isoft.rickmorty.dto.desafio2.ApiCharacterPage;
 import cl.ufro.isoft.rickmorty.dto.desafio2.SpeciesDominanceResponse;
+import cl.ufro.isoft.rickmorty.dto.desafio3.EstadoResidentes;
+import cl.ufro.isoft.rickmorty.dto.desafio3.LocationApiResponse;
+import cl.ufro.isoft.rickmorty.dto.desafio3.LocationCensusResponse;
+import cl.ufro.isoft.rickmorty.dto.desafio4.ApiEpisodePage;
+import cl.ufro.isoft.rickmorty.dto.desafio4.SeasonEpisodeResponse;
+import cl.ufro.isoft.rickmorty.exception.NotFoundException;
 
 @Service
 public class MainService {
@@ -42,8 +37,12 @@ public class MainService {
     // Desafío 2
     private static final String CHARACTERS_BY_SPECIES = "/character/?species={species}&page={page}";
 
+    // Desafío 4
+    private static final String EPISODES_BY_SEASON = "/episode?episode={code}";
+
     private final RickandmortyApiClient apiClient;
     private final Map<String, List<ApiCharacter>> speciesCache = new ConcurrentHashMap<>();
+    private final Map<Integer, List<SeasonEpisodeResponse>> seasonCache = new ConcurrentHashMap<>();
 
     public MainService(RickandmortyApiClient apiClient) {
         this.apiClient = apiClient;
@@ -77,6 +76,29 @@ public class MainService {
         String location = c.location() != null ? c.location().name() : null;
         int episodes = c.episode() != null ? c.episode().size() : 0;
         return new LostCharacterResponse(c.id(), c.name(), c.gender(), location, episodes);
+    }
+
+    /**
+     * Episodios de una temporada (1 al 5). Devuelve Optional.empty() si la temporada no existe.
+     * Cada temporada cabe en una página de la API, por lo que se consulta una sola vez.
+     */
+    public Optional<List<SeasonEpisodeResponse>> getEpisodesBySeason(String season) {
+        if (!season.matches("[1-5]")) {
+            return Optional.empty();
+        }
+        int number = Integer.parseInt(season);
+        return Optional.of(seasonCache.computeIfAbsent(number, this::fetchSeason));
+    }
+
+    private List<SeasonEpisodeResponse> fetchSeason(int season) {
+        String code = String.format("S%02d", season);
+        return apiClient.find(EPISODES_BY_SEASON, ApiEpisodePage.class, code)
+                .map(ApiEpisodePage::results)
+                .orElse(List.of())
+                .stream()
+                .map(e -> new SeasonEpisodeResponse(
+                        e.episode(), e.name(), e.airDate(), e.characters().size()))
+                .toList();
     }
 
     public SpeciesDominanceResponse getSpeciesDominance(String species) {
