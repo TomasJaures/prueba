@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import cl.ufro.isoft.rickmorty.dto.desafio1.LostCharacterResponse;
 import cl.ufro.isoft.rickmorty.dto.desafio2.SpeciesDominanceResponse;
+import cl.ufro.isoft.rickmorty.dto.desafio3.LocationCensusResponse;
 import cl.ufro.isoft.rickmorty.dto.desafio4.ErrorResponse;
 
 @RestController
@@ -28,6 +29,11 @@ public class MainController {
     @GetMapping("/characters/species-dominance/{species}")
     public ResponseEntity<SpeciesDominanceResponse> getSpeciesDominance(@PathVariable String species) {
         return ResponseEntity.ok(mainService.getSpeciesDominance(species));
+    }
+
+    @GetMapping("/locations/{id}/census")
+    public ResponseEntity<LocationCensusResponse> getLocationCensus(@PathVariable Long id) {
+        return ResponseEntity.ok(mainService.getLocationCensus(id));
     }
 
     @GetMapping("/episodes/season/{season}")
