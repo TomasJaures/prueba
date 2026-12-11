@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -14,13 +15,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 
 import cl.ufro.isoft.rickmorty.client.RickandmortyApiClient;
-import cl.ufro.isoft.rickmorty.dto.desafio1.CharacterDetailApiResponse;
+import cl.ufro.isoft.rickmorty.dto.desafio1.CharacterApiResponse;
 import cl.ufro.isoft.rickmorty.dto.desafio1.LostCharacterResponse;
 import cl.ufro.isoft.rickmorty.dto.desafio2.ApiCharacter;
 import cl.ufro.isoft.rickmorty.dto.desafio2.ApiCharacterPage;
 import cl.ufro.isoft.rickmorty.dto.desafio2.SpeciesDominanceResponse;
+import cl.ufro.isoft.rickmorty.dto.desafio3.EstadoResidentes;
+import cl.ufro.isoft.rickmorty.dto.desafio3.LocationApiResponse;
+import cl.ufro.isoft.rickmorty.dto.desafio3.LocationCensusResponse;
 import cl.ufro.isoft.rickmorty.dto.desafio4.ApiEpisodePage;
 import cl.ufro.isoft.rickmorty.dto.desafio4.SeasonEpisodeResponse;
+import cl.ufro.isoft.rickmorty.exception.NotFoundException;
 
 @Service
 public class MainService {
@@ -52,8 +57,8 @@ public class MainService {
                 .mapToObj(String::valueOf)
                 .collect(Collectors.joining(","));
 
-        List<CharacterDetailApiResponse> characters = apiClient.get("/character/{ids}",
-                new ParameterizedTypeReference<List<CharacterDetailApiResponse>>() {}, ids);
+        List<CharacterApiResponse> characters = apiClient.get("/character/{ids}",
+                new ParameterizedTypeReference<List<CharacterApiResponse>>() {}, ids);
 
         if (characters == null) {
             return List.of();
@@ -62,12 +67,12 @@ public class MainService {
         return characters.stream()
                 .filter(c -> "unknown".equalsIgnoreCase(c.status()))
                 .filter(c -> "Alien".equalsIgnoreCase(c.species()))
-                .sorted(Comparator.comparing(CharacterDetailApiResponse::id))
+                .sorted(Comparator.comparing(CharacterApiResponse::id))
                 .map(this::toLostCharacter)
                 .toList();
     }
 
-    private LostCharacterResponse toLostCharacter(CharacterDetailApiResponse c) {
+    private LostCharacterResponse toLostCharacter(CharacterApiResponse c) {
         String location = c.location() != null ? c.location().name() : null;
         int episodes = c.episode() != null ? c.episode().size() : 0;
         return new LostCharacterResponse(c.id(), c.name(), c.gender(), location, episodes);
@@ -155,5 +160,49 @@ public class MainService {
                 }
             }
         }
+    }
+
+    //Desafio3
+    public LocationCensusResponse getLocationCensus(Long id) {
+        LocationApiResponse location = apiClient.find("/location/{id}", LocationApiResponse.class, id)
+                .orElseThrow(() -> new NotFoundException("Ubicación '" + id + "' no encontrada"));
+
+        List<CharacterApiResponse> residents = getCharacters(extractIds(location.residents()));
+
+        Map<String, Long> byStatus = residents.stream()
+                .collect(Collectors.groupingBy(CharacterApiResponse::status, Collectors.counting()));
+
+        EstadoResidentes estado = new EstadoResidentes(
+                byStatus.getOrDefault("Alive", 0L).intValue(),
+                byStatus.getOrDefault("Dead", 0L).intValue(),
+                byStatus.getOrDefault("unknown", 0L).intValue());
+
+        return new LocationCensusResponse(location.id(), location.name(), location.type(),
+                location.dimension(), residents.size(), estado);
+    }
+
+    private List<CharacterApiResponse> getCharacters(List<String> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        if (ids.size() == 1) {
+            return List.of(apiClient.get("/character/{id}", CharacterApiResponse.class, ids.get(0)));
+        }
+        List<CharacterApiResponse> characters = apiClient.get("/character/{ids}",
+                new ParameterizedTypeReference<List<CharacterApiResponse>>() {}, String.join(",", ids));
+        return characters != null ? characters : List.of();
+    }
+
+    /**
+     * Convierte URLs como https://rickandmortyapi.com/api/character/38 en sus IDs ("38").
+     */
+    private List<String> extractIds(List<String> urls) {
+        if (urls == null) {
+            return List.of();
+        }
+        return urls.stream()
+                .map(url -> url.substring(url.lastIndexOf('/') + 1))
+                .filter(Predicate.not(String::isBlank))
+                .toList();
     }
 }
