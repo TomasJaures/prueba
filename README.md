@@ -21,9 +21,9 @@ Incluye:
 
 ## Responsables
 
-Complete esta tabla antes de comenzar:
+| Integrante | Usuario GitHub | Desafíos | Endpoints |
+|------------|----------------|----------|-----------|
+| Tomas Jaures | `TomasJaures` | 1 y 3 | `GET /characters/lost`<br>`GET /locations/{id}/census` |
+| Jose Manuel Villablanca | `JoseManuVillablanca` | 2 y 4 | `GET /characters/species-dominance/{species}`<br>`GET /episodes/season/{season}` |
 
-| Integrante | Usuario GitHub | Desafíos |
-|------------|----------------|----------|
-|            |                | 1 y 3    |
-|            |                | 2 y 4    |
+Los desafíos 5 (Docker y Docker Compose) y 6 (GitHub Actions) se realizaron en conjunto.
