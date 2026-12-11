@@ -5,9 +5,11 @@ import cl.ufro.isoft.rickmorty.service.MainService;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import cl.ufro.isoft.rickmorty.dto.desafio1.LostCharacterResponse;
 import org.springframework.web.bind.annotation.PathVariable;
 import cl.ufro.isoft.rickmorty.dto.desafio3.LocationCensusResponse;
+import cl.ufro.isoft.rickmorty.dto.desafio2.SpeciesDominanceResponse;
 
 @RestController
 public class MainController {
@@ -26,5 +28,9 @@ public class MainController {
     @GetMapping("/locations/{id}/census")
     public ResponseEntity<LocationCensusResponse> getLocationCensus(@PathVariable Long id) {
         return ResponseEntity.ok(mainService.getLocationCensus(id));
+    }
+    @GetMapping("/characters/species-dominance/{species}")
+    public ResponseEntity<SpeciesDominanceResponse> getSpeciesDominance(@PathVariable String species) {
+        return ResponseEntity.ok(mainService.getSpeciesDominance(species));
     }
 }
